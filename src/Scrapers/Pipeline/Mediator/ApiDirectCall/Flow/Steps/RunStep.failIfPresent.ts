@@ -5,15 +5,25 @@
  * extracts: any present, truthy value fails the step with its `bankErrorType`
  * (Generic when unset), whatever the outcome's default. Null, false, 0, ''
  * and empty arrays or records are not errors. The failure never echoes the
- * bank's value; the envelope codec fails a bank `error_code` the same way.
+ * bank's value; the envelope codec fails a bank `error_code` the same way. A
+ * numeric code is logged at debug level, never text the bank could echo.
  */
 
 import { ScraperErrorTypes } from '../../../../../Base/ErrorTypes.js';
+import { getDebug } from '../../../../Logging/Debug.js';
 import type { IProcedureFailure, Procedure } from '../../../../Types/Procedure.js';
 import { fail, isOk, succeed } from '../../../../Types/Procedure.js';
 import type { IStepConfig } from '../../ConfigContracts/index.js';
 import type { JsonValue } from '../../Envelope/JsonPointer.js';
 import { walkPointer } from '../../Envelope/JsonPointer.js';
+
+const LOG = getDebug(import.meta.url);
+
+/** Where an envelope answer carries its `error_code`: outer, then opened. */
+const ENVELOPE_CODE_POINTERS = ['/error_code', '/data/error_code'] as const;
+
+/** A short unsigned number: a status code, too short for an identifier. */
+const LOGGABLE_CODE = /^\d{1,6}$/;
 
 /**
  * Whether a body value reports an error.
@@ -86,12 +96,27 @@ function mappedType(
 }
 
 /**
+ * Log the numeric codes of a bank error, so a Generic failure can be diagnosed.
+ * @param step - The step that answered.
+ * @param resp - Parsed response body.
+ * @returns Sentinel true.
+ */
+function logBankCodes(step: IStepConfig, resp: JsonValue): true {
+  const pointers = [...(step.failIfPresent ?? []), ...ENVELOPE_CODE_POINTERS];
+  const codes = pointers.map((pointer): string => codeAt(resp, pointer));
+  const bankCodes = codes.filter((code): boolean => LOGGABLE_CODE.test(code));
+  LOG.debug({ step: step.name, bankCodes, message: '[runStep] bank error' });
+  return true;
+}
+
+/**
  * The failure a step fails with when its answer reports a bank error.
  * @param step - The step that answered.
  * @param resp - Parsed response body, when it holds the bank's code.
  * @returns A `<step> bank error` of the mapped type, naming no value.
  */
 function bankErrorOf(step: IStepConfig, resp?: JsonValue): IProcedureFailure {
+  if (resp !== undefined) logBankCodes(step, resp);
   const code = resp === undefined ? '' : firstCode(resp, step.bankErrorCodePointers ?? []);
   const mapped = code === '' ? false : mappedType(step.bankErrorTypeByCode ?? false, code);
   const errorType = mapped === false ? (step.bankErrorType ?? ScraperErrorTypes.Generic) : mapped;
