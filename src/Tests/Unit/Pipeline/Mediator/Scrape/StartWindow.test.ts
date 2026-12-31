@@ -96,6 +96,39 @@ describe('Scrape/applyStartWindow', () => {
   });
 });
 
+/** Purchase day of every instalment case, months before the window opens. */
+const BOUGHT = '2025-11-05';
+
+/** Lower bound of every instalment case. */
+const WINDOW_START = '2026-02-20';
+
+/** One old purchase: when it is billed and how many rows the window drops. */
+interface IBilledCase {
+  readonly name: string;
+  readonly billed: string;
+  readonly dropped: number;
+  readonly isOrdinary?: boolean;
+}
+
+const BILLED_CASES: readonly IBilledCase[] = [
+  { name: 'keeps an instalment billed after the window opens', billed: '2026-03-02', dropped: 0 },
+  { name: 'keeps an instalment billed on the start day', billed: WINDOW_START, dropped: 0 },
+  { name: 'drops an instalment billed before the window', billed: '2026-02-02', dropped: 1 },
+  { name: 'drops an instalment with no billing day of its own', billed: BOUGHT, dropped: 1 },
+  { name: 'drops an instalment with an unreadable billing day', billed: 'not-a-date', dropped: 1 },
+  { name: 'drops an ordinary purchase', billed: '2026-03-02', dropped: 1, isOrdinary: true },
+];
+
+describe('Scrape/applyStartWindow on old purchases billed later', () => {
+  it.each(BILLED_CASES)('$name', ({ billed, dropped, isOrdinary }) => {
+    const installments = isOrdinary ? undefined : { number: 4, total: 12 };
+    const txns = [{ ...txn(BOUGHT), processedDate: billed, installments }];
+    const startDate = new Date(WINDOW_START);
+    const result = applyStartWindow({ txns, startDate, label: 'test/txns' });
+    expect(result.dropped).toBe(dropped);
+  });
+});
+
 describe('Scrape/applyStartWindow on the start day itself', () => {
   it('keeps a row the mapper dated on the very day the caller asked from', () => {
     // The mapper parses a bank's `20260220` in the LOCAL zone, so the row's

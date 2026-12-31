@@ -108,6 +108,14 @@ describe('restoreProviderFields', () => {
     expect(mapped({ moreInfo: 'תשלום 3 מתוך 10' }).installments).toEqual({ number: 3, total: 10 });
   });
 
+  it('reads Max ordinals from its comments note, and ignores its other notes', () => {
+    const txn = mapped({ comments: 'תשלום 3 מתוך 12' });
+    expect(txn.installments).toEqual({ number: 3, total: 12 });
+    expect(txn.type).toBe(TransactionTypes.Installments);
+    expect(mapped({ comments: 'REF 3 12' }).installments).toBeUndefined();
+    expect(mapped({ comments: '' }).installments).toBeUndefined();
+  });
+
   it('does not read an unrelated two-number note as an instalment plan', () => {
     expect(mapped({ moreInfo: 'REF 12 34' }).installments).toBeUndefined();
   });

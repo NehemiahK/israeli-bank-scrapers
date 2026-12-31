@@ -47,8 +47,11 @@ import { type ApiRecord } from '../AutoMapperFacade/AutoMapperTypes.js';
  */
 type IInstallments = NonNullable<ITransaction['installments']>;
 
-/** Hebrew keyword marking an instalment memo on the Isracard/Amex payloads. */
+/** Hebrew keyword marking an instalment note on the card issuers' payloads. */
 const INSTALLMENTS_KEYWORD = 'תשלום';
+
+/** Free-text fields that may carry the ordinals: Isracard and Amex, then Max. */
+const INSTALLMENT_NOTE_FIELDS = ['moreInfo', 'comments'] as const;
 
 /**
  * Read a non-blank string field, trimmed.
@@ -229,19 +232,30 @@ function explicitInstallments(raw: ApiRecord): IInstallments | false {
 }
 
 /**
- * Read instalment ordinals from a free-text note.
+ * Read instalment ordinals from one free-text note.
  *
  * Guarded by the keyword so an unrelated two-number memo cannot be read as an
  * instalment plan.
  *
- * @param raw - Provider record.
+ * @param value - Candidate note.
  * @returns Ordinals, or `false` when the note is absent or unkeyed.
  */
-function noteInstallments(raw: ApiRecord): IInstallments | false {
-  const note = asText(raw.moreInfo);
+function ordinalsOfNote(value: unknown): IInstallments | false {
+  const note = asText(value);
   if (note === false) return false;
   if (!note.includes(INSTALLMENTS_KEYWORD)) return false;
   return twoOrdinals(note);
+}
+
+/**
+ * Read instalment ordinals from the first note field that carries them.
+ *
+ * @param raw - Provider record.
+ * @returns Ordinals, or `false` when no note names a plan.
+ */
+function noteInstallments(raw: ApiRecord): IInstallments | false {
+  const hits = INSTALLMENT_NOTE_FIELDS.map(field => ordinalsOfNote(raw[field]));
+  return hits.find((hit): boolean => hit !== false) ?? false;
 }
 
 /**

@@ -21,8 +21,12 @@
  * caller requested.
  *
  * <p>Filters on `date` (purchase date). Isracard exposes no distinct billing
- * date, so its mapped `processedDate` is a copy of `date`; windowing on
- * `processedDate` would be identical there and inconsistent elsewhere.
+ * date, so its mapped `processedDate` is a copy of `date`; windowing every row
+ * on `processedDate` would be identical there and inconsistent elsewhere.
+ *
+ * <p>An instalment is the exception: it is also kept when it is **billed** on or
+ * after the bound. Its purchase date never moves, so filtering on that alone
+ * hid every later payment of a plan from a caller who syncs a recent window.
  *
  * <p>Fails open on a row with no usable date — see {@link isUndated}. This is
  * why the old `filterAfterStart` (since removed) was deliberately **not** reused:
@@ -60,7 +64,7 @@ interface IStartWindowArgs {
 
 /** Outcome of one windowing round. Counts only — never row content. */
 interface IStartWindowResult {
-  /** Rows on or after the window lower bound, plus any row with no usable date. */
+  /** Rows in the window, instalments billed in it, and rows with no usable date. */
   readonly kept: readonly ITransaction[];
   /** Rows the caller never asked for. Above zero is expected on card issuers. */
   readonly dropped: number;
@@ -128,6 +132,20 @@ function isUndated(ms: number): boolean {
 }
 
 /**
+ * Decide whether a row is an instalment billed inside the window.
+ *
+ * @param txn - Mapped transaction under test.
+ * @param startDay - Inclusive window lower bound as a bank day label.
+ * @returns True for one payment of a plan debited on or after the bound.
+ */
+function isBilledInstalment(txn: ITransaction, startDay: string): boolean {
+  if (txn.installments === undefined) return false;
+  const billed = bankMomentOfInstant(txn.processedDate);
+  if (!billed.isValid()) return false;
+  return billed.format(BANK_DAY_FORMAT) >= startDay;
+}
+
+/**
  * Decide whether one row survives the window.
  *
  * <p>Fails **open**: a row with no usable date is kept. The old
@@ -140,14 +158,14 @@ function isUndated(ms: number): boolean {
  *
  * @param txn - Mapped transaction under test.
  * @param startDay - Inclusive window lower bound as a bank day label.
- * @returns True when the row is in window or carries no usable date.
+ * @returns True when the row is in window, billed in it as an instalment, or undated.
  */
 function isInWindow(txn: ITransaction, startDay: string): boolean {
   const parsed = bankMomentOfInstant(txn.date);
   const ms = parsed.valueOf();
   if (isUndated(ms)) return true;
   const day = parsed.format(BANK_DAY_FORMAT);
-  return day >= startDay;
+  return day >= startDay || isBilledInstalment(txn, startDay);
 }
 
 /**
@@ -155,7 +173,7 @@ function isInWindow(txn: ITransaction, startDay: string): boolean {
  *
  * @param txns - Mapped transactions for one account.
  * @param startDay - Inclusive window lower bound as a bank day label.
- * @returns Rows on or after the bound, plus any row with no usable date.
+ * @returns Rows on or after the bound, instalments billed since, and undated rows.
  */
 function filterToWindow(txns: readonly ITransaction[], startDay: string): readonly ITransaction[] {
   return txns.filter((t): boolean => isInWindow(t, startDay));

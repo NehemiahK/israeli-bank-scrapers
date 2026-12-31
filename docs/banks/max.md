@@ -62,7 +62,8 @@ call:
 - **Transactions** — `getTransactionsAndGraphs`, one all-cards request per
   account per billing month (`txnsUrl` / `txnsExtractPage`). Each account keeps
   only its own card's rows from that reply. `date` is the purchase date and
-  `processedDate` is the debit date Max sends as `paymentDate`.
+  `processedDate` is the debit date Max sends as `paymentDate`. A row whose
+  `comments` reads "תשלום 3 מתוך 12" becomes instalment 3 of 12.
 - **Balance** — card-cycle: `ilsCycleDebit` reads the card's ILS
   `CycleSummary` entry already on the card, so there is no balance call. See
   [Balance resolution](../architecture/balance-resolve.md).
