@@ -75,12 +75,16 @@ export const MAX_ROW_AMOUNTS: readonly number[] = [51, 129.9];
 /** Purchases sit two days back so they are always inside the window. */
 const PURCHASE_DAY = moment().subtract(2, 'days');
 
+/** The day the rows are debited: the 2nd of the month after the purchase. */
+export const MAX_DEBIT_DAY = PURCHASE_DAY.clone().add(1, 'month').date(2).format('YYYY-MM-DD');
+
 /** The month getTransactionsAndGraphs serves the rows on, as filterData names it. */
 const ROWS_MONTH = PURCHASE_DAY.format('YYYY-M-01');
 
 /** Fields every synthetic row shares; card, ids and amounts vary per row. */
 const BASE_ROW = Object.freeze({
   purchaseDate: PURCHASE_DAY.format('YYYY-MM-DD[T]00:00:00'),
+  paymentDate: `${MAX_DEBIT_DAY}T00:00:00`,
   originalCurrency: 'ILS',
 });
 

@@ -59,6 +59,7 @@ const PIPELINE_WELL_KNOWN_TXN_FIELDS = {
     'billingDate',
     'settlementDate',
     'MC02ErehTaaEZ', // Mizrahi value date (see `date`)
+    'paymentDate', // Max — day the purchase is debited, 86 of 86 rows
   ],
   amount: [
     'bancsAmount',

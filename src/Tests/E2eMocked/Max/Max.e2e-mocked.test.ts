@@ -14,6 +14,7 @@ import type {
   IScraperScrapingResult,
   ScraperCredentials,
 } from '../../../Scrapers/Base/Interface.js';
+import { parseAutoDate } from '../../../Scrapers/Pipeline/Mediator/Scrape/Coercion/Coercion.js';
 import { MAX_TRANSPORT } from '../../../Scrapers/Pipeline/Registry/Config/PipelineBankConfigMax.js';
 import createScraper from '../../../Scrapers/Registry/Factory.js';
 import type { IRecordedCall } from '../Helpers/FetchMockKit.js';
@@ -22,6 +23,7 @@ import {
   classifyMax,
   installMaxFetchMock,
   MAX_AUTH_COOKIE,
+  MAX_DEBIT_DAY,
   MAX_MOCK_CARDS,
   MAX_MOCK_CREDS,
   MAX_MOCK_START_DATE,
@@ -252,6 +254,16 @@ describe('Max browserless login', () => {
     const charged = MAX_ROW_AMOUNTS.map(amount => -amount);
     const expected = MAX_MOCK_CARDS.map(card => [card.last4, card.cycleDebit, charged]);
     expect(summary).toEqual(expected);
+  });
+
+  it('dates every row by its purchase and bills it on the debit day', async () => {
+    const run = await runMax({ ...MAX_MOCK_CREDS });
+    const txns = (run.result.accounts ?? []).flatMap(account => account.txns);
+    const debitDay = parseAutoDate(`${MAX_DEBIT_DAY}T00:00:00`);
+    const billed = new Set(txns.map(txn => txn.processedDate));
+    const isPurchaseEarlier = txns.every(txn => txn.date < txn.processedDate);
+    expect([...billed]).toEqual([debitDay]);
+    expect(isPurchaseEarlier).toBe(true);
   });
 
   it.each(REFUSALS)('fails $name before any data call', async (refusal: IRefusal) => {
