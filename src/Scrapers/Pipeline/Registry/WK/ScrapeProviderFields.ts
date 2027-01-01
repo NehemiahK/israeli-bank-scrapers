@@ -17,7 +17,8 @@
  * provider's closed query contract). The eight not aliased here are covered or
  * genuinely have nothing to add:
  *
- * - Max: sends `categoryId` (numeric) and `planName` ("רגילה"), a charge kind
+ * - Max: sends `categoryId` (numeric; its shape adds the name as
+ *   `CategoryDescription`, see MaxShapeCategories.ts) and `planName` ("רגילה"), a charge kind
  *   rather than a sector — the same reason VisaCal's `trnType` is excluded.
  * - Hapoalim: its beneficiary block is a composite, handled in RestoredFields.
  * - Beinleumi: its only free-text fields are `Name`/`CustomerName`, which hold
@@ -63,7 +64,7 @@ const MEMO_FIELDS: string[] = [
 const CATEGORY_FIELDS: string[] = [
   'branchCodeDesc', // VisaCal merchant sector — 1233 of 1305 rows
   'transactionDescription', // Isracard / Amex — 285 of 285 rows
-  'CategoryDescription', // Discount — 231 of 626 rows ("העברות")
+  'CategoryDescription', // Discount — 231 of 626 rows ("העברות"); Max, added by its shape
 ];
 
 /**

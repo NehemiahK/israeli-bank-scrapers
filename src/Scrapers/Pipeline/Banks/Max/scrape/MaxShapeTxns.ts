@@ -23,6 +23,7 @@ import type { IExtractPageArgs } from '../../../Phases/ApiDirectScrape/IApiDirec
 import { literalUrl, type WKUrlOrLiteral } from '../../../Registry/WK/UrlsWK.js';
 import type { IPage } from '../../../Strategy/Fetch/Pagination.js';
 import type { IActionContext } from '../../../Types/PipelineContext.js';
+import withCategoryName from './MaxShapeCategories.js';
 import filterMaxRows from './MaxShapeExtract.js';
 import { type IMaxCard, MAX_API } from './MaxShapeHelpers.js';
 
@@ -100,13 +101,14 @@ export function txnsUrl(
 
 /**
  * Extract one month's transactions for the account's card + the next month
- * cursor. The monthly call returns all cards; rows are filtered by last-4.
+ * cursor. The monthly call returns all cards; rows are filtered by last-4
+ * and given their category name.
  * Max declares no open-cycle floor, so `lastOffset` takes no floor argument.
  * @param args - Bundle carrying the unwrapped body + cursor + acct + ctx.
  * @returns Page rows + next cursor.
  */
 export function txnsExtractPage(args: IExtractPageArgs<IMaxCard, number>): IPage<object, number> {
-  const rows = filterMaxRows(args.body, args.acct.last4);
+  const rows = filterMaxRows(args.body, args.acct.last4).map(withCategoryName);
   const offset = offsetOf(args.cursor);
   const ceiling = lastOffset(args.ctx);
   const nextCursor = nextCursorOf(offset, ceiling);
