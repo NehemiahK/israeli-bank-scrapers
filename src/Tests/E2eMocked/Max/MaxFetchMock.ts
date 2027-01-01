@@ -86,6 +86,7 @@ const BASE_ROW = Object.freeze({
   purchaseDate: PURCHASE_DAY.format('YYYY-MM-DD[T]00:00:00'),
   paymentDate: `${MAX_DEBIT_DAY}T00:00:00`,
   originalCurrency: 'ILS',
+  categoryId: 7,
 });
 
 /** The LoginStatus a fault forces, overriding the credential check. */

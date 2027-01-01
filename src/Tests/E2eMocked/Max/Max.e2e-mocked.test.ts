@@ -256,6 +256,13 @@ describe('Max browserless login', () => {
     expect(summary).toEqual(expected);
   });
 
+  it('names the category of every row', async () => {
+    const run = await runMax({ ...MAX_MOCK_CREDS });
+    const txns = (run.result.accounts ?? []).flatMap(account => account.txns);
+    const categories = new Set(txns.map(txn => txn.category));
+    expect([...categories]).toEqual(['מזון וצריכה']);
+  });
+
   it('dates every row by its purchase and bills it on the debit day', async () => {
     const run = await runMax({ ...MAX_MOCK_CREDS });
     const txns = (run.result.accounts ?? []).flatMap(account => account.txns);

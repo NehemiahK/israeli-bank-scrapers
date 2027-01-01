@@ -206,6 +206,18 @@ describe('MaxShape transactions', () => {
     expect(page.nextCursor).toBe(1);
   });
 
+  it('txnsExtractPage names known categories and leaves every other row as it was', () => {
+    const unnamed = [{ categoryId: 999 }, { categoryId: '20' }, { categoryId: null }, {}];
+    const sent = [{ categoryId: 20 }, ...unnamed];
+    const transactions = sent.map(row => ({ shortCardNumber: '1234', ...row }));
+    const ctx = ctxBeforeLogin(new Date(2000, 0, 1), 0);
+    const body = { result: { transactions } };
+    const page = txnsExtractPage({ body, cursor: false, acct: CARD, ctx });
+    const [known, ...others] = transactions;
+    const named = { ...known, CategoryDescription: 'מסעדות, קפה וברים' };
+    expect(page.items).toEqual([named, ...others]);
+  });
+
   it('txnsExtractPage tolerates a null result block', () => {
     const ctx = ctxBeforeLogin(new Date(2000, 0, 1), 0);
     const page = txnsExtractPage({ body: { result: null }, cursor: false, acct: CARD, ctx });
